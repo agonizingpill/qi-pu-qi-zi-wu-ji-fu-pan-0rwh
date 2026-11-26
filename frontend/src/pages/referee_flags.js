@@ -27,6 +27,10 @@
     {
       "name": "token",
       "label": "计算号"
+    },
+    {
+      "name": "model",
+      "label": "实际模型版本"
     }
   ],
   "layout": "split",

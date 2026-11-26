@@ -5,17 +5,17 @@ from fastapi import Depends, FastAPI
 from sqlalchemy import text
 
 from core import auth
-from core.db import metadata, transaction
 from core.config import SEED_DEMO
+from core.db import transaction
 from core.middleware import install
 from core.queueing import broker, view
+from core.schema import reconcile
 from domain.routes import routers
 from scripts.seed_demo import seed
 
 @asynccontextmanager
 async def lifespan(app):
-    from core.db import engine
-    metadata.create_all(engine)
+    reconcile()
     if SEED_DEMO:
         try:
             seed()

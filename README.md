@@ -8,7 +8,8 @@
 
 - 对局原件 `matches`，字段为 `white`（白方）、`black`（黑方）、`round_no`（轮次）、`open`（复核中）。模型约束位于 `backend/domain/matches_model.py`，规则位于 `matches_service.py`。
 - 棋钟与手次 `plies`，字段为 `game`（对局）、`number`（手次）、`gap`（棋钟差秒）、`capture_claim`（记录提子数）、`replayed`（重放提子数）、`repeat_move`（重复落点）、`witness`（已重放）、`adjudicated`（勘误后确认）。模型约束位于 `backend/domain/plies_model.py`，规则位于 `plies_service.py`。
-- 嫌疑签条 `referee_flags`，字段为 `ply`（手次号）、`reason`（模型复核方向）、`holdout`（留出正确率）、`token`（计算号）。模型约束位于 `backend/domain/referee_flags_model.py`，规则位于 `referee_flags_service.py`。
+- 嫌疑签条 `referee_flags`，字段为 `ply`（手次号）、`reason`（模型复核方向）、`holdout`（留出正确率）、`token`（计算号）、`model`（实际采用模型版本）。模型约束位于 `backend/domain/referee_flags_model.py`，规则位于 `referee_flags_service.py`。
+- 筛查模型 `models` 与现用状态 `model_state`，字段为 `weights`（各类别权重）、`active`（现用模型编号）。模型约束位于 `backend/domain/models_model.py`，规则位于 `models_service.py`。
 - 裁判勘误本 `errata`，字段为 `flag`（嫌疑签条）、`official`（签认提子数）、`corrigendum`（勘误说明）。模型约束位于 `backend/domain/errata_model.py`，规则位于 `errata_service.py`。
 
 团队为模拟的6 人裁判组，维护业余联赛现场棋谱。
@@ -54,9 +55,16 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 对局原件 | `/matches` /matches/review-window | `frontend/src/pages/matches.js` |
 | 棋钟与手次 | `/plies` /plies/attach-ply，/plies/verify-replay | `frontend/src/pages/plies.js` |
 | 嫌疑签条 | `/referee_flags` /referee_flags/triage，/referee_flags/attach-flag | `frontend/src/pages/referee_flags.js` |
+| 筛查模型 | `/models` /models/active，/models/candidates，/models/activate | `frontend/src/pages/models.js` |
 | 裁判勘误本 | `/errata` /errata/issue-erratum | `frontend/src/pages/errata.js` |
 
 SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 SGDClassifier hinge。在固定种子生成的三类模拟原件特征上训练 SGD hinge，按类留出 27 条，回传判别分数。
+
+### 模型启用规则
+
+- 候选模型与现用模型在同一批留出样本上逐类比较；任一类判对的样本变少（`regressed` 非空）即拒绝启用。
+- 两份候选先后提交启用时，以受理时刻的现用模型为比较基准，先办成者生效；后一份改用新的现用模型重新比较，不通过则拒绝。
+- 归类计算（`triage`）在受理时快照现用模型编号与权重写入任务载荷；计算中断后 worker 恢复仍沿用该快照，归档签条时把该版本写入 `model` 字段。
 
 棋谱手次只记录统计特征，线下重放负责核对围棋规则。
 

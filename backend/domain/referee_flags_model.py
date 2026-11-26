@@ -9,5 +9,6 @@ referee_flags = Table('referee_flags', metadata,
     Column('reason', String(160), nullable=False),
     Column('holdout', Float, nullable=False),
     Column('token', String(64), nullable=False, unique=True),
+    Column('model', String(64), nullable=False, server_default='MODEL-1'),
     CheckConstraint('holdout between 0 and 1'),
 )
